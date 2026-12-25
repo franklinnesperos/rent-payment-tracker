@@ -308,8 +308,9 @@
       Tesseract.recognize(file, 'eng').then(({ data: { text } }) => {
         const cleanText = text.replace(/\r/g, '\n');
 
-        const plusMatch = cleanText.match(/\+\s*\$?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)/);
-        const minusMatch = cleanText.match(/-\s*\$?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)/);
+        // 1. DETECT ASB BANK SCREENSHOT (+ $400.00 or - $43.72) — requires $ sign
+        const plusMatch = cleanText.match(/\+\s*\$\s*(\d{1,3}(?:,\d{3})*\.\d{2})/);
+        const minusMatch = cleanText.match(/-\s*\$\s*(\d{1,3}(?:,\d{3})*\.\d{2})/);
 
         let detectedType = 'expense';
         let detectedAmount = 0;
@@ -321,13 +322,21 @@
           detectedType = 'expense';
           detectedAmount = parseFloat(minusMatch[1].replace(/,/g, ''));
         } else {
-          const totalMatch = cleanText.match(/(?:BALANCE\s+DUE|TOTAL|EFTPOS)[\s\S]{0,25}?\$?\s*(\d{1,3}(?:,\d{3})*\.\d{2})/i);
-          if (totalMatch && totalMatch[1]) {
-            detectedAmount = parseFloat(totalMatch[1].replace(/,/g, ''));
+          // 2. ACTUAL PAPER RECEIPT: Prioritize TOTAL (not SUB TOTAL / TOTAL GST), BALANCE DUE, or EFTPOS
+          const totalLineMatch = cleanText.match(/(?<!SUB\s)TOTAL(?!\s*GST)[^\n\d]{0,20}\$?\s*(\d{1,3}(?:,\d{3})*\.\d{2})/i);
+          const balanceDueMatch = cleanText.match(/BALANCE\s+DUE[^\n\d]{0,20}\$?\s*(\d{1,3}(?:,\d{3})*\.\d{2})/i);
+          const eftposMatch = cleanText.match(/EFTPOS[^\n\d]{0,20}\$?\s*(\d{1,3}(?:,\d{3})*\.\d{2})/i);
+
+          if (totalLineMatch && totalLineMatch[1]) {
+            detectedAmount = parseFloat(totalLineMatch[1].replace(/,/g, ''));
+          } else if (balanceDueMatch && balanceDueMatch[1]) {
+            detectedAmount = parseFloat(balanceDueMatch[1].replace(/,/g, ''));
+          } else if (eftposMatch && eftposMatch[1]) {
+            detectedAmount = parseFloat(eftposMatch[1].replace(/,/g, ''));
           } else {
-            const anyDollar = cleanText.match(/\$(\d{1,3}(?:,\d{3})*\.\d{2})/);
-            if (anyDollar && anyDollar[1]) {
-              detectedAmount = parseFloat(anyDollar[1].replace(/,/g, ''));
+            const allDollars = [...cleanText.matchAll(/\$\s*(\d{1,3}(?:,\d{3})*\.\d{2})/g)].map(m => parseFloat(m[1].replace(/,/g, '')));
+            if (allDollars.length > 0) {
+              detectedAmount = Math.max(...allDollars);
             }
           }
         }
