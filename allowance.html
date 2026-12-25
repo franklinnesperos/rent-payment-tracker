@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Centralized Allowance & Expense Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tesseract.js for OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 p-4 md:p-6 min-h-screen">
+  <div class="max-w-5xl mx-auto bg-blue-950 border border-blue-800/80 p-5 md:p-6 rounded-2xl shadow-2xl space-y-6">
+    
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-blue-800/70 pb-4 gap-3">
+      <div>
+        <p class="text-xs font-bold text-sky-400 tracking-wider uppercase">Centralized Shared Ledger</p>
+        <h1 class="text-2xl font-bold text-white">Allowance & Expense Tracker</h1>
+        <p class="text-xs text-blue-200/80 mt-0.5">Open link on any device — live synced for everyone. Upload ASB screenshots (+ / -) or paper receipts.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs bg-blue-900 text-sky-200 border border-blue-700/70 font-semibold px-3 py-1.5 rounded-full">🌐 Centralized</span>
+        <span id="syncStatus" class="text-xs bg-amber-950 text-amber-300 border border-amber-700/60 font-semibold px-3 py-1.5 rounded-full">Connecting...</span>
+      </div>
+    </div>
+
+    <!-- Dashboard Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-blue-900/60 border border-sky-500/40 p-4 rounded-xl shadow-md">
+        <p class="text-xs font-semibold text-sky-300 uppercase tracking-wider">Available Balance</p>
+        <h2 id="availableBalance" class="text-3xl font-bold text-white mt-1">$0.00</h2>
+      </div>
+      <div class="bg-emerald-950/60 border border-emerald-700/50 p-4 rounded-xl shadow-md">
+        <p class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Total Added (+)</p>
+        <h2 id="totalAdded" class="text-2xl font-bold text-emerald-400 mt-1">+$0.00</h2>
+      </div>
+      <div class="bg-rose-950/60 border border-rose-700/50 p-4 rounded-xl shadow-md">
+        <p class="text-xs font-semibold text-rose-300 uppercase tracking-wider">Total Spent (-)</p>
+        <h2 id="totalSpent" class="text-2xl font-bold text-rose-400 mt-1">-$0.00</h2>
+      </div>
+    </div>
+
+    <!-- Upload & OCR Section -->
+    <div class="border-2 border-dashed border-blue-700/80 p-5 rounded-xl text-center bg-slate-900/60 space-y-2">
+      <h2 class="text-base font-bold text-white">📸 Scan Bank Screenshot or Paper Receipt</h2>
+      <p class="text-xs text-blue-200/75">Only receipts with a <b>+</b> sign will add to balance. Everything else (<b>-</b> or paper receipts) deducts.</p>
+      <input type="file" id="receiptInput" accept="image/*" class="block mx-auto mt-3 text-sm text-blue-200 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer">
+      <div id="ocrStatus" class="text-xs text-sky-400 font-medium mt-2"></div>
+    </div>
+
+    <!-- Transaction Entry Form -->
+    <div class="bg-blue-900/45 border border-blue-700/60 p-4 rounded-xl space-y-4">
+      <h3 class="font-bold text-white text-sm">📝 Confirm or Manually Enter Transaction</h3>
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+        <!-- Logged By -->
+        <div>
+          <label class="block text-xs font-semibold text-blue-200 mb-1">Logged By</label>
+          <input type="text" id="txUser" value="Franklin Nesperos" placeholder="Name" class="w-full border border-blue-700/80 p-2 rounded-lg bg-slate-900 text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-sky-400 outline-none">
+        </div>
+
+        <!-- Type -->
+        <div>
+          <label class="block text-xs font-semibold text-blue-200 mb-1">Type *</label>
+          <select id="txType" class="w-full border border-blue-700/80 p-2 rounded-lg bg-slate-900 text-white text-sm focus:ring-2 focus:ring-sky-400 outline-none">
+            <option value="expense">Expense (- Deduct)</option>
+            <option value="income">Allowance (+ Add Balance)</option>
+          </select>
+        </div>
+
+        <!-- Amount -->
+        <div>
+          <label class="block text-xs font-semibold text-blue-200 mb-1">Amount ($) *</label>
+          <input type="number" id="txAmount" step="0.01" min="0" placeholder="0.00" class="w-full border border-blue-700/80 p-2 rounded-lg bg-slate-900 text-white text-sm font-bold focus:ring-2 focus:ring-sky-400 outline-none">
+        </div>
+
+        <!-- Date -->
+        <div>
+          <label class="block text-xs font-semibold text-blue-200 mb-1">Date Used *</label>
+          <input type="date" id="txDate" class="w-full border border-blue-700/80 p-2 rounded-lg bg-slate-900 text-white text-sm focus:ring-2 focus:ring-sky-400 outline-none [color-scheme:dark]">
+        </div>
+
+        <!-- Merchant -->
+        <div>
+          <label class="block text-xs font-semibold text-blue-200 mb-1">Store / Description *</label>
+          <input type="text" id="txMerchant" placeholder="e.g. PAK'nSAVE, Z Energy" class="w-full border border-blue-700/80 p-2 rounded-lg bg-slate-900 text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-sky-400 outline-none">
+        </div>
+      </div>
+
+      <button onclick="saveTransaction()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg font-semibold transition shadow-md">
+        Save & Sync to Centralized Ledger
+      </button>
+    </div>
+
+    <!-- Transaction History Table -->
+    <div class="space-y-3">
+      <div class="flex flex-col sm:flex-row justify-between items-center gap-2">
+        <h2 class="text-lg font-bold text-white">📋 Centralized Transaction History</h2>
+        <input type="text" id="searchFilter" onkeyup="renderHistory()" placeholder="Search person, store, date, amount..." class="w-full sm:w-64 border border-blue-700/80 px-3 py-1.5 rounded-lg text-sm bg-slate-900 text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-400 outline-none">
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-blue-800/80">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-blue-900 text-sky-200 text-xs uppercase tracking-wider border-b border-blue-800">
+              <th class="p-3">Date</th>
+              <th class="p-3">Logged By</th>
+              <th class="p-3">Store / Description</th>
+              <th class="p-3">Type</th>
+              <th class="p-3 text-right">Amount</th>
+              <th class="p-3 text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody" class="divide-y divide-blue-900/70 bg-slate-900/70 text-sm">
+            <tr>
+              <td colspan="6" class="p-6 text-center text-blue-300/60 italic">Loading centralized history...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <div class="max-w-5xl mx-auto mt-3 text-left">
+    <p class="text-xs font-semibold text-blue-300/80">DEVELOPER : Franklin Nesperos</p>
+  </div>
+
+  <!-- Firebase & Smart Receipt OCR Script -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD8kZ7TJ8_8h2kZ02MeXU4LHTofzMzy23g",
+      authDomain: "maynilad-calculator.firebaseapp.com",
+      projectId: "maynilad-calculator",
+      storageBucket: "maynilad-calculator.firebasestorage.app",
+      messagingSenderId: "236444081363",
+      appId: "1:236444081363:web:9293f7d7817484be7cc826"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Centralized shared document across all users opening the link
+    const docRef = doc(db, "allowance_tracker", "master_ledger");
+
+    let transactions = [];
+    const savedUser = localStorage.getItem("central_tracker_user");
+    if (savedUser) document.getElementById('txUser').value = savedUser;
+
+    document.getElementById('txDate').valueAsDate = new Date();
+
+    onSnapshot(docRef, (docSnap) => {
+      const syncStatus = document.getElementById('syncStatus');
+      if (docSnap.exists()) {
+        transactions = docSnap.data().items || [];
+      } else {
+        transactions = [];
+        syncToFirebase(transactions);
+      }
+      renderHistory();
+      syncStatus.innerText = "🟢 Live Synced";
+      syncStatus.className = "text-xs bg-emerald-950 text-emerald-300 border border-emerald-700/60 font-semibold px-3 py-1.5 rounded-full";
+    }, (error) => {
+      console.error("Firebase Error:", error);
+      const syncStatus = document.getElementById('syncStatus');
+      syncStatus.innerText = "🔴 Sync Error";
+      syncStatus.className = "text-xs bg-rose-950 text-rose-300 border border-rose-700/60 font-semibold px-3 py-1.5 rounded-full";
+    });
+
+    async function syncToFirebase(items) {
+      try {
+        await setDoc(docRef, { items, updatedAt: new Date().toISOString() });
+      } catch (e) {
+        alert("Error saving to centralized database.");
+      }
+    }
+
+    window.saveTransaction = async function() {
+      const user = document.getElementById('txUser').value.trim() || 'Team Member';
+      const type = document.getElementById('txType').value;
+      const amount = parseFloat(document.getElementById('txAmount').value);
+      const date = document.getElementById('txDate').value;
+      const merchant = document.getElementById('txMerchant').value.trim();
+
+      if (!amount || amount <= 0) return alert("Please enter a valid amount.");
+      if (!date) return alert("Please select or enter the date.");
+      if (!merchant) return alert("Please enter the store or description.");
+
+      localStorage.setItem("central_tracker_user", user);
+
+      const duplicate = transactions.some(t =>
+        t.date === date &&
+        t.type === type &&
+        Number(t.amount).toFixed(2) === amount.toFixed(2) &&
+        t.merchant.toLowerCase() === merchant.toLowerCase()
+      );
+      if (duplicate && !confirm("Same date, type, amount, and store already exist. Save anyway?")) {
+        return;
+      }
+
+      transactions.push({
+        id: Date.now().toString(),
+        user,
+        type,
+        amount,
+        date,
+        merchant
+      });
+
+      transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+      await syncToFirebase(transactions);
+
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txMerchant').value = '';
+      document.getElementById('txType').value = 'expense';
+      document.getElementById('txDate').valueAsDate = new Date();
+      document.getElementById('receiptInput').value = '';
+      document.getElementById('ocrStatus').innerText = '';
+    };
+
+    window.deleteTransaction = async function(id) {
+      if (!confirm("Delete this transaction from the centralized ledger?")) return;
+      transactions = transactions.filter(t => t.id !== id);
+      await syncToFirebase(transactions);
+    };
+
+    window.renderHistory = function() {
+      let totalAdded = 0;
+      let totalSpent = 0;
+
+      transactions.forEach(t => {
+        if (t.type === 'income') totalAdded += Number(t.amount);
+        else totalSpent += Number(t.amount);
+      });
+
+      const available = totalAdded - totalSpent;
+
+      document.getElementById('availableBalance').innerText = `$${available.toFixed(2)}`;
+      document.getElementById('totalAdded').innerText = `+$${totalAdded.toFixed(2)}`;
+      document.getElementById('totalSpent').innerText = `-$${totalSpent.toFixed(2)}`;
+
+      const tbody = document.getElementById('historyBody');
+      const filter = document.getElementById('searchFilter').value.toLowerCase().trim();
+      tbody.innerHTML = '';
+
+      const filtered = transactions.filter(t =>
+        (t.user || '').toLowerCase().includes(filter) ||
+        t.merchant.toLowerCase().includes(filter) ||
+        t.date.includes(filter) ||
+        t.amount.toString().includes(filter)
+      );
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-blue-300/60 italic">No transactions recorded yet.</td></tr>`;
+        return;
+      }
+
+      filtered.forEach(t => {
+        const formattedDate = new Date(t.date + 'T00:00:00').toLocaleDateString('en-NZ', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric'
+        });
+
+        const isIncome = t.type === 'income';
+        const badgeClass = isIncome
+          ? "bg-emerald-950 text-emerald-300 border border-emerald-700/60"
+          : "bg-rose-950 text-rose-300 border border-rose-700/60";
+        const amountClass = isIncome ? "text-emerald-400" : "text-rose-400";
+        const sign = isIncome ? "+" : "-";
+
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-blue-900/40 transition";
+        tr.innerHTML = `
+          <td class="p-3 font-medium text-blue-100 whitespace-nowrap">${formattedDate}</td>
+          <td class="p-3 text-sky-200 whitespace-nowrap">${escapeHtml(t.user || 'Team Member')}</td>
+          <td class="p-3 font-semibold text-white">${escapeHtml(t.merchant)}</td>
+          <td class="p-3">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}">
+              ${isIncome ? 'Allowance (+)' : 'Expense (-)'}
+            </span>
+          </td>
+          <td class="p-3 text-right font-bold whitespace-nowrap ${amountClass}">${sign}$${Number(t.amount).toFixed(2)}</td>
+          <td class="p-3 text-center">
+            <button onclick="deleteTransaction('${t.id}')" class="text-rose-400 hover:text-rose-300 text-xs font-semibold px-2 py-1 rounded hover:bg-rose-950/60 transition">🗑️ Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    };
+
+    function escapeHtml(text) {
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    document.getElementById('receiptInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const status = document.getElementById('ocrStatus');
+      status.innerText = "⏳ Reading receipt... Please wait.";
+
+      Tesseract.recognize(file, 'eng').then(({ data: { text } }) => {
+        const cleanText = text.replace(/\r/g, '\n');
+
+        const plusMatch = cleanText.match(/\+\s*\$?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)/);
+        const minusMatch = cleanText.match(/-\s*\$?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)/);
+
+        let detectedType = 'expense';
+        let detectedAmount = 0;
+
+        if (plusMatch && plusMatch[1]) {
+          detectedType = 'income';
+          detectedAmount = parseFloat(plusMatch[1].replace(/,/g, ''));
+        } else if (minusMatch && minusMatch[1]) {
+          detectedType = 'expense';
+          detectedAmount = parseFloat(minusMatch[1].replace(/,/g, ''));
+        } else {
+          const totalMatch = cleanText.match(/(?:BALANCE\s+DUE|TOTAL|EFTPOS)[\s\S]{0,25}?\$?\s*(\d{1,3}(?:,\d{3})*\.\d{2})/i);
+          if (totalMatch && totalMatch[1]) {
+            detectedAmount = parseFloat(totalMatch[1].replace(/,/g, ''));
+          } else {
+            const anyDollar = cleanText.match(/\$(\d{1,3}(?:,\d{3})*\.\d{2})/);
+            if (anyDollar && anyDollar[1]) {
+              detectedAmount = parseFloat(anyDollar[1].replace(/,/g, ''));
+            }
+          }
+        }
+
+        let detectedMerchant = '';
+        if (/pak\s*['’]?\s*n\s*save/i.test(cleanText)) {
+          detectedMerchant = "PAK'nSAVE";
+        } else if (/z\s*energy|z\s*mataruahou/i.test(cleanText)) {
+          detectedMerchant = "Z Energy";
+        } else if (/woolworths|countdown/i.test(cleanText)) {
+          detectedMerchant = "Woolworths";
+        } else if (/new\s*world/i.test(cleanText)) {
+          detectedMerchant = "New World";
+        } else if (/jp\s*interiors/i.test(cleanText)) {
+          detectedMerchant = "JP INTERIORS (Allowance)";
+        } else {
+          const appearsMatch = cleanText.match(/Appears\s+as\s*\n\s*([^\n]+)/i);
+          if (appearsMatch && appearsMatch[1]) {
+            detectedMerchant = appearsMatch[1].trim();
+          }
+        }
+
+        let detectedDateISO = '';
+        const monthMap = {
+          jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+          jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
+        };
+
+        const dateRegex1 = /\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})\b/i;
+        const dateRegex2 = /\b(\d{1,2})(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(\d{2})\b/i;
+
+        const m1 = cleanText.match(dateRegex1);
+        const m2 = cleanText.match(dateRegex2);
+
+        if (m1) {
+          const day = m1[1].padStart(2, '0');
+          const month = monthMap[m1[2].toLowerCase().slice(0, 3)];
+          const year = m1[3];
+          detectedDateISO = `${year}-${month}-${day}`;
+        } else if (m2) {
+          const day = m2[1].padStart(2, '0');
+          const month = monthMap[m2[2].toLowerCase().slice(0, 3)];
+          const year = `20${m2[3]}`;
+          detectedDateISO = `${year}-${month}-${day}`;
+        }
+
+        document.getElementById('txType').value = detectedType;
+        if (detectedAmount > 0) document.getElementById('txAmount').value = detectedAmount.toFixed(2);
+        if (detectedMerchant) document.getElementById('txMerchant').value = detectedMerchant;
+        if (detectedDateISO) document.getElementById('txDate').value = detectedDateISO;
+
+        status.innerText = `✅ Scanned! Type: ${detectedType === 'income' ? 'Allowance (+)' : 'Expense (-)'} | Amount: $${detectedAmount.toFixed(2)} | Date: ${detectedDateISO || 'Not found (set manually)'}.`;
+      }).catch(err => {
+        console.error(err);
+        status.innerText = "❌ Could not read receipt clearly. Please enter details manually.";
+      });
+    });
+  </script>
+</body>
+</html>
