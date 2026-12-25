@@ -47,6 +47,10 @@
       <p class="text-xs text-blue-200/75">Only receipts with a <b>+</b> sign will add to balance. Paper receipts read <b>TOTAL</b> first.</p>
       <input type="file" id="receiptInput" accept="image/*" class="block mx-auto mt-3 text-sm text-blue-200 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer">
       <div id="ocrStatus" class="text-xs text-sky-400 font-medium mt-2"></div>
+      <details class="mt-2 text-left max-w-md mx-auto">
+        <summary class="text-[11px] text-blue-300/70 cursor-pointer hover:text-sky-300">Show raw scanned text (Debug)</summary>
+        <pre id="ocrRawText" class="mt-1 p-2 rounded bg-slate-950 text-[10px] text-slate-300 overflow-x-auto max-h-40 whitespace-pre-wrap border border-blue-900"></pre>
+      </details>
     </div>
 
     <!-- Transaction Entry Form -->
@@ -220,6 +224,7 @@
       document.getElementById('txDate').valueAsDate = new Date();
       document.getElementById('receiptInput').value = '';
       document.getElementById('ocrStatus').innerText = '';
+      document.getElementById('ocrRawText').innerText = '';
     };
 
     window.deleteTransaction = async function(id) {
@@ -297,58 +302,74 @@
       return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
+    function preprocessImageForOCR(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          const scale = img.width < 1000 ? 1.5 : 1;
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = imageData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const avg = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const contrast = avg > 155 ? 255 : avg < 95 ? 0 : avg;
+            d[i] = d[i + 1] = d[i + 2] = contrast;
+          }
+          ctx.putImageData(imageData, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
     function extractTotalFromLines(lines) {
-      const amountRegex = /\$?\s*(\d{1,3}(?:,\d{3})*\.\d{2})/;
+      const amountRegex = /(?:\$|S)?\s*(\d{1,3}(?:,\d{3})*\.\d{2})\b/i;
 
-      // 1. Exact TOTAL line (exclude SUB TOTAL, TOTAL GST, CHANGE)
       for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
-        const upper = line.toUpperCase();
-        if (/^TOTAL\b/.test(upper) && !upper.includes('GST') && !upper.includes('SUB')) {
-          const direct = line.match(amountRegex);
-          if (direct) return parseFloat(direct[1].replace(/,/g, ''));
-          const nextLine = (lines[i + 1] || '').match(amountRegex);
-          if (nextLine) return parseFloat(nextLine[1].replace(/,/g, ''));
+        const upper = lines[i].toUpperCase().trim();
+
+        const isTotal = /\bT[O0]TAL\b/.test(upper) && !upper.includes('SUB') && !upper.includes('GST');
+        const isBalanceDue = /BALANCE\s+DUE/.test(upper);
+        const isEftpos = /\bEFTPOS\b/.test(upper);
+
+        if (isTotal || isBalanceDue || isEftpos) {
+          for (let j = i; j < Math.min(i + 4, lines.length); j++) {
+            const match = lines[j].match(amountRegex);
+            if (match && match[1]) {
+              const val = parseFloat(match[1].replace(/,/g, ''));
+              if (val > 0) return val;
+            }
+          }
         }
       }
-
-      // 2. BALANCE DUE line
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (/BALANCE\s+DUE/i.test(line)) {
-          const direct = line.match(amountRegex);
-          if (direct) return parseFloat(direct[1].replace(/,/g, ''));
-          const nextLine = (lines[i + 1] || '').match(amountRegex);
-          if (nextLine) return parseFloat(nextLine[1].replace(/,/g, ''));
-        }
-      }
-
-      // 3. EFTPOS line
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (/^EFTPOS\b/i.test(line)) {
-          const direct = line.match(amountRegex);
-          if (direct) return parseFloat(direct[1].replace(/,/g, ''));
-          const nextLine = (lines[i + 1] || '').match(amountRegex);
-          if (nextLine) return parseFloat(nextLine[1].replace(/,/g, ''));
-        }
-      }
-
       return 0;
     }
 
-    document.getElementById('receiptInput').addEventListener('change', function(e) {
+    document.getElementById('receiptInput').addEventListener('change', async function(e) {
       const file = e.target.files[0];
       if (!file) return;
 
       const status = document.getElementById('ocrStatus');
-      status.innerText = "⏳ Reading receipt... Please wait.";
+      const rawBox = document.getElementById('ocrRawText');
+      status.innerText = "⏳ Enhancing & reading receipt... Please wait.";
+      rawBox.innerText = "";
 
-      Tesseract.recognize(file, 'eng').then(({ data: { text } }) => {
+      try {
+        const processedImg = await preprocessImageForOCR(file);
+        const { data: { text } } = await Tesseract.recognize(processedImg, 'eng', {
+          tessedit_pageseg_mode: '6'
+        });
+
         const cleanText = text.replace(/\r/g, '\n');
+        rawBox.innerText = cleanText;
+
         const lines = cleanText.split('\n').map(l => l.trim()).filter(Boolean);
 
-        // ASB bank screenshot (+ $400.00 or - $43.72)
         const plusMatch = cleanText.match(/\+\s*\$\s*(\d{1,3}(?:,\d{3})*\.\d{2})/);
         const minusMatch = cleanText.match(/-\s*\$\s*(\d{1,3}(?:,\d{3})*\.\d{2})/);
 
@@ -389,41 +410,27 @@
           jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
           jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
         };
-
-        const dateRegex1 = /\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})\b/i;
-        const dateRegex2 = /\b(\d{1,2})(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(\d{2})\b/i;
-
-        const m1 = cleanText.match(dateRegex1);
-        const m2 = cleanText.match(dateRegex2);
+        const m1 = cleanText.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})\b/i);
+        const m2 = cleanText.match(/\b(\d{1,2})(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(\d{2})\b/i);
 
         if (m1) {
-          const day = m1[1].padStart(2, '0');
-          const month = monthMap[m1[2].toLowerCase().slice(0, 3)];
-          const year = m1[3];
-          detectedDateISO = `${year}-${month}-${day}`;
+          detectedDateISO = `${m1[3]}-${monthMap[m1[2].toLowerCase().slice(0, 3)]}-${m1[1].padStart(2, '0')}`;
         } else if (m2) {
-          const day = m2[1].padStart(2, '0');
-          const month = monthMap[m2[2].toLowerCase().slice(0, 3)];
-          const year = `20${m2[3]}`;
-          detectedDateISO = `${year}-${month}-${day}`;
+          detectedDateISO = `20${m2[3]}-${monthMap[m2[2].toLowerCase().slice(0, 3)]}-${m2[1].padStart(2, '0')}`;
         }
 
         document.getElementById('txType').value = detectedType;
-        if (detectedAmount > 0) {
-          document.getElementById('txAmount').value = detectedAmount.toFixed(2);
-        } else {
-          document.getElementById('txAmount').value = '';
-        }
+        document.getElementById('txAmount').value = detectedAmount > 0 ? detectedAmount.toFixed(2) : '';
         if (detectedMerchant) document.getElementById('txMerchant').value = detectedMerchant;
         if (detectedDateISO) document.getElementById('txDate').value = detectedDateISO;
 
         status.innerText = detectedAmount > 0
-          ? `✅ Scanned! Type: ${detectedType === 'income' ? 'Allowance (+)' : 'Expense (-)'} | TOTAL: $${detectedAmount.toFixed(2)} | Date: ${detectedDateISO || 'Not found (set manually)'}.`
-          : `⚠️ TOTAL not clearly detected. Please enter Amount manually (Date: ${detectedDateISO || 'set manually'}).`;
-      }).catch(err => {
+          ? `✅ Scanned! Type: ${detectedType === 'income' ? 'Allowance (+)' : 'Expense (-)'} | TOTAL: $${detectedAmount.toFixed(2)} | Date: ${detectedDateISO || 'Not found'}.`
+          : `⚠️ TOTAL not clearly detected. Tap "Show raw scanned text" below to see what OCR read.`;
+      } catch (err) {
         console.error(err);
         status.innerText = "❌ Could not read receipt clearly. Please enter details manually.";
-      });
+      }
     });
   </script>
 </body>
