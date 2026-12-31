@@ -31,14 +31,14 @@
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 p-4 md:p-6 min-h-screen">
-  <div class="no-print max-w-5xl mx-auto bg-blue-950 border border-blue-800/80 p-5 md:p-6 rounded-2xl shadow-2xl space-y-6">
+  <div class="no-print max-w-6xl mx-auto bg-blue-950 border border-blue-800/80 p-5 md:p-6 rounded-2xl shadow-2xl space-y-6">
 
     <!-- Header -->
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-blue-800/70 pb-4 gap-3">
       <div>
         <p class="text-xs font-bold text-sky-400 tracking-wider uppercase">Centralized Shared Ledger</p>
         <h1 class="text-2xl font-bold text-white">Savings & Spend Tracker</h1>
-        <p class="text-xs text-blue-200/80 mt-0.5">Open link on any device — live synced for everyone. Track savings (+), spends (-), and download A4 Statement Image.</p>
+        <p class="text-xs text-blue-200/80 mt-0.5">Open link on any device — live synced for everyone. Track savings (+), spends (-), purpose, and download A4 Statement Image.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs bg-blue-900 text-sky-200 border border-blue-700/70 font-semibold px-3 py-1.5 rounded-full">🌐 Centralized</span>
@@ -85,7 +85,7 @@
     <div class="bg-blue-900/45 border border-blue-700/60 p-4 rounded-xl space-y-4">
       <h3 class="font-bold text-white text-sm">📝 Confirm or Manually Enter Savings / Spend</h3>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
         <!-- Logged By -->
         <div>
           <label class="block text-xs font-semibold text-blue-200 mb-1">Logged By</label>
@@ -128,8 +128,14 @@
 
         <!-- Goal / Merchant -->
         <div>
-          <label class="block text-xs font-semibold text-blue-200 mb-1">Goal / Store *</label>
+          <label class="block text-xs font-semibold text-blue-200 mb-1">Shop / Goal *</label>
           <input type="text" id="txMerchant" placeholder="e.g. PAK'nSAVE, Bakery" class="w-full border border-blue-700/80 p-2 rounded-lg bg-slate-900 text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-sky-400 outline-none">
+        </div>
+
+        <!-- Purpose / For -->
+        <div>
+          <label class="block text-xs font-semibold text-blue-200 mb-1">Purpose / For</label>
+          <input type="text" id="txPurpose" placeholder="e.g. Groceries, Load" class="w-full border border-blue-700/80 p-2 rounded-lg bg-slate-900 text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-sky-400 outline-none">
         </div>
       </div>
 
@@ -169,7 +175,7 @@
     <div class="space-y-3">
       <div class="flex flex-col sm:flex-row justify-between items-center gap-2">
         <h2 class="text-lg font-bold text-white">📋 Centralized Savings & Spend History</h2>
-        <input type="text" id="searchFilter" onkeyup="renderHistory()" placeholder="Search person, category, store, date..." class="w-full sm:w-64 border border-blue-700/80 px-3 py-1.5 rounded-lg text-sm bg-slate-900 text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-400 outline-none">
+        <input type="text" id="searchFilter" onkeyup="renderHistory()" placeholder="Search person, category, shop, purpose..." class="w-full sm:w-64 border border-blue-700/80 px-3 py-1.5 rounded-lg text-sm bg-slate-900 text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-400 outline-none">
       </div>
 
       <div class="overflow-x-auto rounded-xl border border-blue-800/80">
@@ -179,7 +185,8 @@
               <th class="p-3">Date</th>
               <th class="p-3">Logged By</th>
               <th class="p-3">Category</th>
-              <th class="p-3">Goal / Store</th>
+              <th class="p-3">Shop / Goal</th>
+              <th class="p-3">Purpose</th>
               <th class="p-3">Type</th>
               <th class="p-3 text-right">Amount</th>
               <th class="p-3 text-center">Action</th>
@@ -187,7 +194,7 @@
           </thead>
           <tbody id="historyBody" class="divide-y divide-blue-900/70 bg-slate-900/70 text-sm">
             <tr>
-              <td colspan="7" class="p-6 text-center text-blue-300/60 italic">Loading centralized history...</td>
+              <td colspan="8" class="p-6 text-center text-blue-300/60 italic">Loading centralized history...</td>
             </tr>
           </tbody>
         </table>
@@ -197,7 +204,7 @@
   </div>
 
   <!-- Footer -->
-  <div class="no-print max-w-5xl mx-auto mt-3 text-left">
+  <div class="no-print max-w-6xl mx-auto mt-3 text-left">
     <p class="text-xs font-semibold text-blue-300/80">DEVELOPER : Franklin Nesperos</p>
   </div>
 
@@ -291,7 +298,6 @@
     const today = new Date();
     document.getElementById('txDate').valueAsDate = today;
 
-    // Default Statement range: start of current month to today
     const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     document.getElementById('soaStartDate').valueAsDate = firstOfMonth;
     document.getElementById('soaEndDate').valueAsDate = today;
@@ -299,7 +305,7 @@
     function autoDetectCategory(merchant, type) {
       if (type === 'save') return 'Savings';
       const m = (merchant || '').toLowerCase();
-      if (/pak\s*['’]?\s*n\s*save|pak\s*&\s*save|new\s*world|woolworths|countdown|bakery|bread|four\s*square|fresh\s*choice|supermarket|grocery/.test(m)) {
+      if (/pak\s*['’]?\s*n\s*save|pak\s*&\s*save|new\s*world|woolworths|countdown|bakery|couplands|bread|four\s*square|fresh\s*choice|supermarket|grocery/.test(m)) {
         return 'Groceries & Food';
       }
       if (/insurance|ami|tower|aa\s*insurance|state\s*insurance|southern\s*cross/.test(m)) {
@@ -314,18 +320,83 @@
       return 'Other';
     }
 
+    function autoSuggestPurpose(category, type) {
+      if (type === 'save') return 'Savings Deposit';
+      switch (category) {
+        case 'Groceries & Food': return 'Groceries / Food';
+        case 'Insurance': return 'Insurance Policy';
+        case 'Fuel & Gas': return 'Vehicle Fuel';
+        case 'Mobile & One NZ': return 'Mobile / Data';
+        default: return 'General Spend';
+      }
+    }
+
+    function detectMerchantFromText(cleanText, lines) {
+      const rules = [
+        { re: /pak\s*['’]?\s*n\s*save/i, name: "PAK'nSAVE" },
+        { re: /new\s*world/i, name: "New World" },
+        { re: /woolworths|countdown/i, name: "Woolworths" },
+        { re: /four\s*square/i, name: "Four Square" },
+        { re: /couplands/i, name: "Couplands Bakery" },
+        { re: /\bbakery\b/i, name: "Bakery" },
+        { re: /z\s*energy|z\s*mataruahou/i, name: "Z Energy" },
+        { re: /\bbp\b/i, name: "BP" },
+        { re: /\bmobil\b/i, name: "Mobil" },
+        { re: /\bcaltex\b/i, name: "Caltex" },
+        { re: /\bgull\b/i, name: "Gull" },
+        { re: /\ballied\b/i, name: "Allied Petroleum" },
+        { re: /one\s*nz|vodafone/i, name: "One NZ" },
+        { re: /\bspark\b/i, name: "Spark NZ" },
+        { re: /\bskinny\b/i, name: "Skinny" },
+        { re: /2degrees/i, name: "2degrees" },
+        { re: /\bami\b/i, name: "AMI Insurance" },
+        { re: /\btower\b/i, name: "Tower Insurance" },
+        { re: /southern\s*cross/i, name: "Southern Cross" },
+        { re: /mp2|pag-?ibig/i, name: "Pag-IBIG MP2" },
+        { re: /jp\s*interiors/i, name: "JP INTERIORS" }
+      ];
+
+      for (const rule of rules) {
+        if (rule.re.test(cleanText)) return rule.name;
+      }
+
+      const appearsMatch = cleanText.match(/Appears\s+as\s*\n\s*([^\n]+)/i);
+      if (appearsMatch && appearsMatch[1]) return appearsMatch[1].trim();
+
+      // Fallback: first clean header line from top of receipt
+      for (let i = 0; i < Math.min(lines.length, 6); i++) {
+        const cleaned = lines[i]
+          .replace(/[*_=~#]+/g, ' ')
+          .replace(/\b(ltd|limited|ph|tel|gst|tax\s*invoice|receipt)\b/gi, '')
+          .trim();
+        if (cleaned.length >= 3 && !/^\d+$/.test(cleaned) && !/http|www\.|@/i.test(cleaned)) {
+          return cleaned.slice(0, 32);
+        }
+      }
+      return '';
+    }
+
     document.getElementById('txMerchant').addEventListener('input', (e) => {
       const type = document.getElementById('txType').value;
       if (type === 'spend') {
         const guessed = autoDetectCategory(e.target.value, 'spend');
-        if (guessed !== 'Other') document.getElementById('txCategory').value = guessed;
+        if (guessed !== 'Other') {
+          document.getElementById('txCategory').value = guessed;
+          if (!document.getElementById('txPurpose').value.trim()) {
+            document.getElementById('txPurpose').value = autoSuggestPurpose(guessed, 'spend');
+          }
+        }
       }
     });
+
     document.getElementById('txType').addEventListener('change', (e) => {
       if (e.target.value === 'save') {
         document.getElementById('txCategory').value = 'Savings';
+        document.getElementById('txPurpose').value = 'Savings Deposit';
       } else {
-        document.getElementById('txCategory').value = autoDetectCategory(document.getElementById('txMerchant').value, 'spend');
+        const cat = autoDetectCategory(document.getElementById('txMerchant').value, 'spend');
+        document.getElementById('txCategory').value = cat;
+        document.getElementById('txPurpose').value = autoSuggestPurpose(cat, 'spend');
       }
     });
 
@@ -358,14 +429,15 @@
     window.saveTransaction = async function() {
       const user = document.getElementById('txUser').value.trim() || 'Team Member';
       const type = document.getElementById('txType').value;
-      const category = document.getElementById('txCategory').value || autoDetectCategory(document.getElementById('txMerchant').value, type);
+      const merchant = document.getElementById('txMerchant').value.trim();
+      const category = document.getElementById('txCategory').value || autoDetectCategory(merchant, type);
+      const purpose = document.getElementById('txPurpose').value.trim() || autoSuggestPurpose(category, type);
       const amount = parseFloat(document.getElementById('txAmount').value);
       const date = document.getElementById('txDate').value;
-      const merchant = document.getElementById('txMerchant').value.trim();
 
       if (!amount || amount <= 0) return alert("Please enter a valid amount.");
       if (!date) return alert("Please select or enter the date.");
-      if (!merchant) return alert("Please enter the goal or store.");
+      if (!merchant) return alert("Please enter the shop or goal.");
 
       localStorage.setItem("central_savings_user", user);
 
@@ -375,7 +447,7 @@
         Number(t.amount).toFixed(2) === amount.toFixed(2) &&
         t.merchant.toLowerCase() === merchant.toLowerCase()
       );
-      if (duplicate && !confirm("Same date, type, amount, and goal/store already exist. Save anyway?")) {
+      if (duplicate && !confirm("Same date, type, amount, and shop/goal already exist. Save anyway?")) {
         return;
       }
 
@@ -384,6 +456,7 @@
         user,
         type,
         category,
+        purpose,
         amount,
         date,
         merchant
@@ -394,6 +467,7 @@
 
       document.getElementById('txAmount').value = '';
       document.getElementById('txMerchant').value = '';
+      document.getElementById('txPurpose').value = '';
       document.getElementById('txType').value = 'save';
       document.getElementById('txCategory').value = 'Savings';
       document.getElementById('txDate').valueAsDate = new Date();
@@ -431,9 +505,11 @@
 
       const filtered = transactions.filter(t => {
         const cat = t.category || autoDetectCategory(t.merchant, t.type);
+        const purpose = t.purpose || autoSuggestPurpose(cat, t.type);
         return (
           (t.user || '').toLowerCase().includes(filter) ||
           cat.toLowerCase().includes(filter) ||
+          purpose.toLowerCase().includes(filter) ||
           t.merchant.toLowerCase().includes(filter) ||
           t.date.includes(filter) ||
           t.amount.toString().includes(filter)
@@ -441,7 +517,7 @@
       });
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-blue-300/60 italic">No savings or spend entries recorded yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-blue-300/60 italic">No savings or spend entries recorded yet.</td></tr>`;
         return;
       }
 
@@ -452,6 +528,7 @@
           year: 'numeric'
         });
         const cat = t.category || autoDetectCategory(t.merchant, t.type);
+        const purpose = t.purpose || autoSuggestPurpose(cat, t.type);
 
         const isSave = t.type === 'save';
         const badgeClass = isSave
@@ -467,6 +544,7 @@
           <td class="p-3 text-sky-200 whitespace-nowrap">${escapeHtml(t.user || 'Team Member')}</td>
           <td class="p-3 text-xs text-blue-200/90 whitespace-nowrap">${escapeHtml(cat)}</td>
           <td class="p-3 font-semibold text-white">${escapeHtml(t.merchant)}</td>
+          <td class="p-3 text-xs text-sky-300/90">${escapeHtml(purpose)}</td>
           <td class="p-3">
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}">
               ${isSave ? 'Save (+)' : 'Spend (-)'}
@@ -552,13 +630,17 @@
         const subtotal = items.reduce((sum, item) => sum + Number(item.amount), 0);
         const rowsHtml = items
           .sort((a, b) => new Date(a.date) - new Date(b.date))
-          .map(item => `
-            <tr class="border-b border-slate-100">
-              <td class="py-2 pr-3 text-slate-600 whitespace-nowrap">${formatDisplayDate(item.date)}</td>
-              <td class="py-2 pr-3 font-medium text-slate-800">${escapeHtml(item.merchant)}</td>
-              <td class="py-2 text-right font-semibold text-slate-900">$${Number(item.amount).toFixed(2)}</td>
-            </tr>
-          `).join('');
+          .map(item => {
+            const purpose = item.purpose || autoSuggestPurpose(cat, 'spend');
+            return `
+              <tr class="border-b border-slate-100">
+                <td class="py-2 pr-3 text-slate-600 whitespace-nowrap">${formatDisplayDate(item.date)}</td>
+                <td class="py-2 pr-3 font-medium text-slate-800">${escapeHtml(item.merchant)}</td>
+                <td class="py-2 pr-3 text-xs text-slate-500">${escapeHtml(purpose)}</td>
+                <td class="py-2 text-right font-semibold text-slate-900">$${Number(item.amount).toFixed(2)}</td>
+              </tr>
+            `;
+          }).join('');
 
         const section = document.createElement('div');
         section.className = "border border-slate-300 rounded-lg overflow-hidden";
@@ -635,19 +717,20 @@
       csv += `Account Name,"${accountName}"\n`;
       csv += `Period,"${start} to ${end}"\n`;
       csv += `Remaining Balance,"$${(allSaved - allSpent).toFixed(2)}"\n\n`;
-      csv += `Date,Category,Store / Goal,Type,Amount\n`;
+      csv += `Date,Category,Shop / Goal,Purpose,Type,Amount\n`;
 
       let rangeSpent = 0;
       rangeItems
         .sort((a, b) => new Date(a.date) - new Date(b.date))
         .forEach(t => {
           const cat = t.category || autoDetectCategory(t.merchant, t.type);
+          const purpose = t.purpose || autoSuggestPurpose(cat, t.type);
           const sign = t.type === 'save' ? '+' : '-';
           if (t.type === 'spend') rangeSpent += Number(t.amount);
-          csv += `"${t.date}","${cat}","${(t.merchant || '').replace(/"/g, '""')}","${t.type}","${sign}${Number(t.amount).toFixed(2)}"\n`;
+          csv += `"${t.date}","${cat}","${(t.merchant || '').replace(/"/g, '""')}","${purpose.replace(/"/g, '""')}","${t.type}","${sign}${Number(t.amount).toFixed(2)}"\n`;
         });
 
-      csv += `\nTOTAL SPENT (Selected Range),,,"","$${rangeSpent.toFixed(2)}"\n`;
+      csv += `\nTOTAL SPENT (Selected Range),,,,,"${rangeSpent.toFixed(2)}"\n`;
 
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -769,29 +852,7 @@
           sourceLabel = extracted.source;
         }
 
-        let detectedMerchant = '';
-        if (/pak\s*['’]?\s*n\s*save/i.test(cleanText)) {
-          detectedMerchant = "PAK'nSAVE";
-        } else if (/new\s*world/i.test(cleanText)) {
-          detectedMerchant = "New World";
-        } else if (/bakery/i.test(cleanText)) {
-          detectedMerchant = "Bakery";
-        } else if (/z\s*energy|z\s*mataruahou/i.test(cleanText)) {
-          detectedMerchant = "Z Energy";
-        } else if (/one\s*nz|vodafone/i.test(cleanText)) {
-          detectedMerchant = "One NZ";
-        } else if (/woolworths|countdown/i.test(cleanText)) {
-          detectedMerchant = "Woolworths";
-        } else if (/mp2|pag-?ibig/i.test(cleanText)) {
-          detectedMerchant = "Pag-IBIG MP2";
-        } else if (/jp\s*interiors/i.test(cleanText)) {
-          detectedMerchant = "JP INTERIORS";
-        } else {
-          const appearsMatch = cleanText.match(/Appears\s+as\s*\n\s*([^\n]+)/i);
-          if (appearsMatch && appearsMatch[1]) {
-            detectedMerchant = appearsMatch[1].trim();
-          }
-        }
+        const detectedMerchant = detectMerchantFromText(cleanText, lines);
 
         let detectedDateISO = '';
         const monthMap = {
@@ -810,13 +871,15 @@
         document.getElementById('txType').value = detectedType;
         document.getElementById('txAmount').value = detectedAmount > 0 ? detectedAmount.toFixed(2) : '';
         if (detectedMerchant) {
+          const cat = autoDetectCategory(detectedMerchant, detectedType);
           document.getElementById('txMerchant').value = detectedMerchant;
-          document.getElementById('txCategory').value = autoDetectCategory(detectedMerchant, detectedType);
+          document.getElementById('txCategory').value = cat;
+          document.getElementById('txPurpose').value = autoSuggestPurpose(cat, detectedType);
         }
         if (detectedDateISO) document.getElementById('txDate').value = detectedDateISO;
 
         status.innerText = detectedAmount > 0
-          ? `✅ Scanned (${sourceLabel})! Type: ${detectedType === 'save' ? 'Save (+)' : 'Spend (-)'} | Amount: $${detectedAmount.toFixed(2)} | Date: ${detectedDateISO || 'Not found'}.`
+          ? `✅ Scanned (${sourceLabel})! ${detectedMerchant || 'Unknown shop'} | Amount: $${detectedAmount.toFixed(2)} | Date: ${detectedDateISO || 'Not found'}.`
           : `⚠️ TOTAL not clearly detected — Amount cleared so you won't save a wrong number. Enter manually or crop to TOTAL.`;
       } catch (err) {
         console.error(err);
